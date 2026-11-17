@@ -134,6 +134,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Questions go in the [Discord](https://di
 
 - Website: **https://blixvip.com**
 - This project's page: https://blixvip.github.io/pump-curve/
+- Guide: [How to get a pump.fun token's market cap and bonding curve progress without an API](https://blixvip.github.io/pump-curve/pump-fun-market-cap-without-api.html)
 - Public API: https://blixvip.com/api &nbsp;·&nbsp; MCP server for AI agents: https://blixvip.com/mcp
 - More open source from the same team: https://github.com/blixvip
 - Questions, ideas, or help with this library: **[discord.gg/grokbot](https://discord.gg/grokbot)**

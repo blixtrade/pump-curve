@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to get a pump.fun token's market cap and bonding curve progress without an API | Blix open source</title>
+<meta name="description" content="Read a pump.fun coin's price, market cap, bonding curve progress and migration status straight from Solana with one RPC call. The account layout, the maths, and working code.">
+<link rel="canonical" href="https://blixvip.github.io/pump-curve/pump-fun-market-cap-without-api.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="How to get a pump.fun token's market cap and bonding curve progress without an API | Blix open source">
+<meta property="og:description" content="Read a pump.fun coin's price, market cap, bonding curve progress and migration status straight from Solana with one RPC call. The account layout, the maths, and working code.">
+<meta property="og:url" content="https://blixvip.github.io/pump-curve/pump-fun-market-cap-without-api.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/blixvip/pump-curve/main/assets/blix-hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="https://raw.githubusercontent.com/blixvip/pump-curve/main/assets/blix-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"How to get a pump.fun token's market cap and bonding curve progress without an API","description":"Read a pump.fun coin's price, market cap, bonding curve progress and migration status straight from Solana with one RPC call. The account layout, the maths, and working code.","url":"https://blixvip.github.io/pump-curve/pump-fun-market-cap-without-api.html","datePublished":"2026-11-17","dateModified":"2026-11-17","author":{"@type":"Organization","name":"Blix","url":"https://blixvip.com"},"publisher":{"@type":"Organization","name":"Blix","url":"https://blixvip.com"}}</script>
+<style>:root{color-scheme:dark;--bg:#0a0a0b;--panel:#141416;--line:#26262a;--ink:#f3f3f5;--muted:#a0a0a8;--accent:#8fb4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+main{max-width:780px;margin:0 auto;padding:32px 16px 64px}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:14px;margin-bottom:36px}nav .brand{font-weight:700;color:var(--ink);margin-right:auto}
+h1{font-size:clamp(28px,5.5vw,40px);line-height:1.15;margin:0 0 12px;letter-spacing:-.02em}h2{font-size:22px;margin:40px 0 12px}h3{font-size:18px;margin:28px 0 8px}
+.lead{font-size:19px;color:var(--muted);margin:0 0 28px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 16px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code,td code{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.wrap{overflow-x:auto;margin:0 0 16px}table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--panel)}
+ul,ol{padding-left:22px}li{margin:6px 0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:32px 0}.box h2{margin-top:0}
+.btn{display:inline-block;padding:10px 18px;border-radius:999px;border:1px solid var(--line);color:var(--ink);font-weight:600;margin:4px 8px 4px 0}.btn.main{background:var(--ink);color:#000;border-color:var(--ink)}.btn:hover{text-decoration:none;opacity:.9}
+.hero img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:var(--ink)}.card:hover{text-decoration:none;border-color:#3a3a40}.card b{display:block;margin-bottom:4px}.card span{color:var(--muted);font-size:14px}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}</style>
+</head>
+<body>
+<main>
+<nav><a class="brand" href="https://blixvip.github.io/">BLIX open source</a><a href="https://blixvip.github.io/pump-curve/">pump-curve</a><a href="https://github.com/blixvip/pump-curve">GitHub</a><a href="https://discord.gg/grokbot">Discord</a><a href="https://blixvip.com">blixvip.com</a></nav>
+<article>
+<h1>How to get a pump.fun token's market cap and bonding curve progress without an API</h1>
+<p class="lead">pump.fun has no public price API, and you do not need one. Every coin's price lives in one small account on Solana. This guide shows where it is, how to decode it, and how to turn it into a market cap, a progress percentage and a migration signal.</p>
+<h2>Where the price lives</h2>
+<p>While a pump.fun coin is new it trades against a <strong>bonding curve</strong>: an account owned by the pump.fun program (<code>6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P</code>) that holds the coin's reserves. Its address is a program-derived address made from the text <code>bonding-curve</code> and the mint, so you can work it out offline from the mint alone.</p>
+<h2>What is in the account</h2>
+<div class="wrap"><table><tr><th>Bytes</th><th>Field</th><th>Unit</th></tr>
+<tr><td>8–15</td><td>virtual token reserves</td><td>tokens × 10<sup>6</sup></td></tr>
+<tr><td>16–23</td><td>virtual SOL reserves</td><td>lamports</td></tr>
+<tr><td>24–31</td><td>real token reserves</td><td>tokens × 10<sup>6</sup></td></tr>
+<tr><td>32–39</td><td>real SOL reserves</td><td>lamports</td></tr>
+<tr><td>40–47</td><td>token total supply</td><td>tokens × 10<sup>6</sup></td></tr>
+<tr><td>48</td><td>complete</td><td>1 once the curve has finished</td></tr>
+<tr><td>49–80</td><td>creator (newer accounts)</td><td>address</td></tr></table></div>
+<h2>The maths</h2>
+<ul>
+<li><strong>Price</strong> in SOL per token = virtual SOL ÷ virtual tokens.</li>
+<li><strong>Market cap</strong> = price × total supply (one billion for a pump.fun coin).</li>
+<li><strong>Progress</strong> = tokens sold ÷ (tokens sold + real tokens left). A standard curve starts with 1,073,000,000 virtual tokens, so tokens sold is that minus the current virtual tokens.</li>
+<li><strong>Migration cap</strong>: the curve keeps virtual SOL × virtual tokens constant. Once the remaining real tokens are sold, virtual tokens are (virtual − real), so the cap there is (virtual SOL × virtual tokens) ÷ (virtual − real)² × supply. For a standard curve that is about 411 SOL.</li>
+<li><strong>Migrated</strong>: the <code>complete</code> byte is 1. The coin now trades on a pool and the curve no longer prices it.</li>
+</ul>
+<p>A fresh curve has 30 virtual SOL and 1,073,000,000 virtual tokens, which is a market cap of about 28 SOL before anyone has bought.</p>
+<h2>Doing it by hand</h2>
+<pre><code>const res = await fetch("https://api.mainnet-beta.solana.com", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo",
+    params: [curveAddress, { encoding: "base64" }] }),
+});
+const data = Buffer.from((await res.json()).result.value.data[0], "base64");
+const virtualTokens = Number(data.readBigUInt64LE(8)) / 1e6;
+const virtualSol = Number(data.readBigUInt64LE(16)) / 1e9;
+const complete = data[48] !== 0;
+const marketCapSol = (virtualSol / virtualTokens) * 1e9;</code></pre>
+<p>The fiddly part is <code>curveAddress</code>: deriving a program-derived address needs a SHA-256 and an ed25519 on-curve check.</p>
+<h2>Doing it in one line</h2>
+<p><a href="https://github.com/blixvip/pump-curve">pump-curve</a> does the derivation, the decoding and the maths, with no dependencies:</p>
+<pre><code>npx github:blixvip/pump-curve &lt;mint&gt;</code></pre>
+<pre><code>import { readCurve, readCurves, watchCurve } from "pump-curve";
+
+const coin = await readCurve("&lt;mint&gt;");
+// { status: "curve", marketCapSol: 285.36, progressPct: 92.94, migrationMarketCapSol: 410.88, creator, ... }
+
+const many = await readCurves([mintA, mintB, mintC]);   // up to 100 coins in one RPC call
+
+watchCurve("&lt;mint&gt;", (now) =&gt; {
+  if (now.status === "migrated") console.log("migrated");
+});</code></pre>
+<h2>Things that will trip you up</h2>
+<ul>
+<li><strong>Not every curve is priced in SOL.</strong> Some newer curves are quoted in another token. Their reserves are in that token's units, so the SOL maths above does not apply. pump-curve reports the quote token instead of a wrong price.</li>
+<li><strong>After migration, stop reading the curve.</strong> The price comes from the pool from then on.</li>
+<li><strong>Dollars need a SOL price.</strong> The chain gives you SOL. Multiply by a SOL price from wherever you trust.</li>
+</ul>
+</article>
+<div class="box"><h2>Want it done for you?</h2>
+<p>This is the small, open version. <a href="https://blixvip.com">Blix</a> is the AI-powered Solana memecoin terminal it comes from: every pump.fun launch live, AI coin ratings, narratives, wallet and X tracking, and one-click trading with 0% fees. There is a <a href="https://blixvip.com/api">public API</a> and an <a href="https://blixvip.com/mcp">MCP server</a> too.</p>
+<p><a class="btn main" href="https://blixvip.com">Start trading on Blix</a><a class="btn" href="https://discord.gg/grokbot">Join the Discord</a></p></div>
+<h2>Help build it</h2>
+<p>pump-curve is open source and takes pull requests. There are <a href="https://github.com/blixvip/pump-curve/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22">good first issues</a> with step-by-step instructions, and setup is <code>git clone</code> and <code>npm test</code>.</p>
+<h2>More guides</h2>
+<div class="grid"><a class="card" href="https://blixvip.github.io/pump-stream/detect-new-pump-fun-tokens-in-real-time.html"><b>How to detect new pump.fun tokens in real time (and stream every trade)</b><span>pump-stream</span></a><a class="card" href="https://blixvip.github.io/sol-holders/solana-token-top-10-holders-percentage.html"><b>How to calculate a Solana token's top 10 holders percentage (and why explorers overstate it)</b><span>sol-holders</span></a><a class="card" href="https://blixvip.github.io/solana-swap-parser/parse-solana-swap-transaction-any-dex.html"><b>How to parse a Solana swap transaction for any DEX</b><span>solana-swap-parser</span></a><a class="card" href="https://blixvip.github.io/solana-rpc-pool/fix-solana-rpc-429-too-many-requests.html"><b>How to stop Solana RPC 429 errors (Too Many Requests)</b><span>solana-rpc-pool</span></a><a class="card" href="https://blixvip.github.io/solana-ws-keepalive/solana-websocket-stops-receiving-messages.html"><b>Why your Solana WebSocket stops receiving messages, and how to keep it alive</b><span>solana-ws-keepalive</span></a></div>
+<footer>Written by the <a href="https://blixvip.com">Blix</a> team. Code is MIT licensed. <a href="https://github.com/blixvip">github.com/blixvip</a> · <a href="https://discord.gg/grokbot">discord.gg/grokbot</a> · <a href="https://blixvip.github.io/">All tools and guides</a></footer>
+</main>
+</body>
+</html>
