@@ -1,0 +1,122 @@
+# pump-curve
+
+**Read a pump.fun bonding curve straight from Solana.** Price, market cap, how much of the curve is sold, where it migrates, and whether it already has, from one RPC call. No API key, no SDK, zero dependencies.
+
+![dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
+![node: 20+](https://img.shields.io/badge/node-20%2B-blue)
+[![license: MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/grokbot)
+
+[![Blix, the Solana memecoin terminal](assets/blix-terminal.jpg)](https://blixvip.com)
+
+Built by the team behind **[Blix](https://blixvip.com)**, the 0% fee Solana memecoin terminal. Blix prices every pump.fun launch from the chain the moment it appears; this is a small, open version of that reader.
+
+## Try it
+
+```bash
+npx github:blixvip/pump-curve <mint>
+```
+
+```
+DxYWLXgKJpQmfhTG7ikK6oX6oDhxMhN5wCs5BJekpump  283.65 SOL cap ($20.7K) · 92.82% of the curve sold · migrates at 411 SOL ($30.0K)
+
+Live chart, holders and known wallets: https://blixvip.com/#/coin/DxYWLXgKJpQmfhTG7ikK6oX6oDhxMhN5wCs5BJekpump
+```
+
+Watch a coin until it migrates:
+
+```bash
+npx github:blixvip/pump-curve <mint> --watch
+```
+
+`--json` prints the raw reading. `--rpc <url>` or `SOLANA_RPC_URL` sets your own RPC; the public one works here and is rate limited.
+
+## Install
+
+```bash
+npm install github:blixvip/pump-curve
+```
+
+Node 20 or newer. No dependencies.
+
+## Use it
+
+```js
+import { readCurve, readCurves, watchCurve, curveAddress } from "pump-curve";
+
+const coin = await readCurve("<mint>", { rpcUrl: process.env.SOLANA_RPC_URL });
+// {
+//   status: "curve",               // "curve" | "migrated" | "none"
+//   priceSol: 2.85e-7,
+//   marketCapSol: 285.36,
+//   progressPct: 92.94,            // share of the curve's tokens already bought
+//   migrationMarketCapSol: 410.88, // the cap at which this curve completes
+//   virtualSol, virtualTokens, realSol, realTokens, totalSupply,
+//   creator: "BsU7r…",             // the wallet that launched it
+//   curve: "6FrLS…",               // the bonding-curve account
+//   blix: "https://blixvip.com/#/coin/<mint>"
+// }
+
+// Up to 100 coins in a single RPC call.
+const many = await readCurves([mintA, mintB, mintC]);
+
+// Call back on every change; stops by itself at migration.
+const stop = watchCurve("<mint>", (now, before) => {
+  if (now.status === "migrated") console.log("migrated");
+  else console.log(now.marketCapSol.toFixed(1), "SOL,", now.progressPct, "%");
+}, { intervalMs: 2000 });
+
+// The curve account's address, derived offline from the mint.
+curveAddress("<mint>");
+```
+
+## How it works
+
+A pump.fun coin trades against a bonding-curve account until its real tokens are sold; then it migrates to a pool. That account is a program-derived address made from the text `bonding-curve` and the mint, so it can be worked out without asking anyone. Its data holds the reserves:
+
+| Bytes | Field |
+|---|---|
+| 8–15 | virtual token reserves |
+| 16–23 | virtual SOL reserves (lamports) |
+| 24–31 | real token reserves |
+| 32–39 | real SOL reserves (lamports) |
+| 40–47 | token total supply |
+| 48 | complete (1 once the curve has finished) |
+| 49–80 | creator (newer accounts) |
+
+From those: price is virtual SOL divided by virtual tokens, market cap is price times supply, and the migration cap is the price the same constant product gives once the remaining real tokens are sold. For a standard curve that is about 411 SOL.
+
+## What this is not
+
+This is the simple version. It reads the curve when you ask. It does not stream trades, price coins that have migrated to a pool, turn curves quoted in another token into dollars, chart anything, or tell you who is buying. [Blix](https://blixvip.com) shows all of that live for every launch, with AI ratings and known wallets on top. Every result here carries a `blix` link to the coin's page.
+
+## FAQ
+
+**How do I get a pump.fun token's market cap without an API?** Read its bonding-curve account with `getAccountInfo` or `getMultipleAccounts` and compute it from the reserves. That is what this library does.
+
+**How do I know when a pump.fun coin has migrated (graduated, bonded)?** The curve account's `complete` byte turns to 1. `readCurve` reports `status: "migrated"`, and `watchCurve` calls you when it happens.
+
+**What is the pump.fun bonding curve progress?** The share of the curve's tokens already bought. `progressPct` is 0 on a fresh coin and 100 at migration.
+
+**Does it work for coins on PumpSwap or Raydium?** No. Once a coin has migrated it is priced from its pool, not the curve. This tells you that it migrated.
+
+**Does it work for other launchpads?** No, pump.fun only. A mint with no pump.fun curve comes back as `status: "none"`.
+
+## More from Blix
+
+| | |
+|---|---|
+| [sol-holders](https://github.com/blixvip/sol-holders) | Top holders of any Solana token, with pools and curves left out |
+| [solana-rpc-pool](https://github.com/blixvip/solana-rpc-pool) | A Solana RPC load balancer: several endpoints, rate limits, failover |
+| [solana-ws-keepalive](https://github.com/blixvip/solana-ws-keepalive) | Solana WebSocket subscriptions that reconnect on their own |
+
+**[Blix](https://blixvip.com)** is a Solana memecoin terminal with 0% fees on every trade: every pump.fun launch live, AI coin ratings, narratives, wallet and X tracking, and one-click trading.
+
+- Website: **https://blixvip.com**
+- Questions, ideas, or help with this library: **[discord.gg/grokbot](https://discord.gg/grokbot)**
+
+pump-curve is not affiliated with pump.fun.
+
+## License
+
+MIT

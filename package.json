@@ -1,0 +1,18 @@
+{
+  "name": "pump-curve",
+  "version": "1.0.0",
+  "description": "Read a pump.fun bonding curve from Solana: price, market cap, curve progress and migration status in one RPC call. Zero dependencies, no API key. By Blix.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "bin": { "pump-curve": "bin/cli.js" },
+  "files": ["src", "bin", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "keywords": ["pump.fun", "pumpfun", "bonding-curve", "solana", "memecoin", "market-cap", "pumpswap", "migration", "rpc", "trading-bot", "crypto", "blix"],
+  "author": "Blix (https://blixvip.com)",
+  "license": "MIT",
+  "homepage": "https://blixvip.com",
+  "repository": { "type": "git", "url": "git+https://github.com/blixvip/pump-curve.git" },
+  "bugs": { "url": "https://github.com/blixvip/pump-curve/issues" }
+}
