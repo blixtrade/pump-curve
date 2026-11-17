@@ -31,7 +31,7 @@ Watch a coin until it migrates:
 npx github:blixvip/pump-curve <mint> --watch
 ```
 
-`--json` prints the raw reading. `--rpc <url>` or `SOLANA_RPC_URL` sets your own RPC; the public one works here and is rate limited.
+`--json` prints the raw reading. `--rpc <url>` or `SOLANA_RPC_URL` sets your own RPC; the public one works here and is rate limited. The dollar figures the CLI prints use SOL's price from CoinGecko's free API (no key); the library functions only talk to your RPC.
 
 ## Install
 
@@ -65,12 +65,42 @@ const many = await readCurves([mintA, mintB, mintC]);
 // Call back on every change; stops by itself at migration.
 const stop = watchCurve("<mint>", (now, before) => {
   if (now.status === "migrated") console.log("migrated");
-  else console.log(now.marketCapSol.toFixed(1), "SOL,", now.progressPct, "%");
+  else if (now.status === "curve") console.log(now.marketCapSol?.toFixed(1), "SOL,", now.progressPct, "%");
 }, { intervalMs: 2000 });
 
 // The curve account's address, derived offline from the mint.
 curveAddress("<mint>");
 ```
+
+## Examples
+
+Runnable scripts in [`examples/`](examples). All of them work on the public RPC; set `SOLANA_RPC_URL` to use your own.
+
+| Script | What it shows |
+|---|---|
+| [`basic.js`](examples/basic.js) | One coin: status, price, market cap, progress, migration cap, creator |
+| [`many.js`](examples/many.js) | Several coins in one RPC call, including a mint that is not a pump.fun coin |
+| [`watch.js`](examples/watch.js) | `watchCurve` printing each move for a set number of seconds |
+
+```bash
+node examples/basic.js <mint>
+node examples/watch.js <mint> 30
+```
+
+## API
+
+| Export | |
+|---|---|
+| `readCurve(mint, options?)` | One coin's curve reading. |
+| `readCurves(mints, options?)` | Up to 100 coins in one `getMultipleAccounts` call, in order. |
+| `watchCurve(mint, onChange, options?)` | Poll and call back on each change; stops at migration. Returns `stop()`. |
+| `curveAddress(mint)` | The bonding-curve account address, derived offline. |
+| `decodeCurve(data)` | Decode the account bytes (or base64) into reserves, price, cap, progress. |
+| `solUsd(options?)` | SOL in dollars from CoinGecko's free API, or `null`. |
+| `isOnCurve`, `findProgramAddress`, `b58decode`, `b58encode` | The Solana primitives the library uses, exported for reuse. |
+| `PUMP_PROGRAM`, `PUBLIC_RPC` | Constants. |
+
+Options are `rpcUrl`, `commitment`, `fetch` and `timeoutMs`, plus `intervalMs` and `onError` for `watchCurve`. Every field and error is in [docs/API.md](docs/API.md). TypeScript declarations ship in [`index.d.ts`](index.d.ts).
 
 ## How it works
 
@@ -85,8 +115,18 @@ A pump.fun coin trades against a bonding-curve account until its real tokens are
 | 40–47 | token total supply |
 | 48 | complete (1 once the curve has finished) |
 | 49–80 | creator (newer accounts) |
+| 83–114 | quote token mint (newer accounts; the system program means SOL) |
 
 From those: price is virtual SOL divided by virtual tokens, market cap is price times supply, and the migration cap is the price the same constant product gives once the remaining real tokens are sold. For a standard curve that is about 411 SOL.
+
+## Limitations
+
+- pump.fun bonding curves only. A migrated coin reports `status: "migrated"` and no price; other launchpads report `"none"`.
+- A curve quoted in a token other than SOL (`quoteMint` set) reports its reserves but `priceSol`, `marketCapSol` and `migrationMarketCapSol` are `null`.
+- `progressPct` assumes the standard starting reserve of 1,073,000,000 virtual tokens, and token amounts assume 6 decimals. A curve created with other parameters would report the wrong progress.
+- `watchCurve` polls (every 2 s by default), so moves between two reads are merged into one. It keeps polling a mint that has no curve until you stop it, and without `onError` failed reads are skipped silently.
+- At most 100 mints per `readCurves` call; larger lists throw. There is no retry on a rate limit, and the public RPC is rate limited.
+- Errors are plain `Error`s with a message, not typed classes.
 
 ## What this is not
 
@@ -120,7 +160,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Questions go in the [Discord](https://di
 
 <a href="https://github.com/blixvip/pump-curve/graphs/contributors"><img src="https://contrib.rocks/image?repo=blixvip/pump-curve" alt="Contributors to pump-curve"></a>
 
-## More from Blix
+## Related projects
 
 | | |
 |---|---|
@@ -129,6 +169,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Questions go in the [Discord](https://di
 | [solana-swap-parser](https://github.com/blixvip/solana-swap-parser) | What a Solana transaction traded: wallet, sold, bought, price, DEX |
 | [solana-rpc-pool](https://github.com/blixvip/solana-rpc-pool) | A Solana RPC load balancer: several endpoints, rate limits, failover |
 | [solana-ws-keepalive](https://github.com/blixvip/solana-ws-keepalive) | Solana WebSocket subscriptions that reconnect on their own |
+<!-- related:new -->
+
+## More from Blix
 
 **[Blix](https://blixvip.com)** is a Solana memecoin terminal with 0% fees on every trade: every pump.fun launch live, AI coin ratings, narratives, wallet and X tracking, and one-click trading.
 
