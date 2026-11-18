@@ -118,6 +118,8 @@ Pull requests are welcome, and this is a good first open source project: the who
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Questions go in the [Discord](https://discord.gg/grokbot).
 
+Prefer GitLab? The same code is mirrored at [gitlab.com/blix_vip/pump-curve](https://gitlab.com/blix_vip/pump-curve), and merge requests there are welcome too. Issues are tracked on GitHub.
+
 <a href="https://github.com/blixvip/pump-curve/graphs/contributors"><img src="https://contrib.rocks/image?repo=blixvip/pump-curve" alt="Contributors to pump-curve"></a>
 
 ## More from Blix
