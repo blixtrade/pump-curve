@@ -82,3 +82,26 @@ test("watchCurve reports each change and stops at migration", async () => {
   const calls = i; await new Promise((r) => setTimeout(r, 40));
   assert.equal(i, calls, "no more reads once it has migrated");
 });
+
+test("random account bytes respect the curve layout boundaries (seed 8273)", () => {
+  let seed = 8273;
+  const byte = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 24;
+  for (let i = 0; i < 3000; i++) {
+    const bytes = Buffer.from(Array.from({ length: i % 160 }, byte));
+    if (bytes.length >= 49) bytes[48] = i % 2;
+    const input = byte() & 1 ? bytes : bytes.toString("base64");
+    if (bytes.length < 49) {
+      assert.throws(() => decodeCurve(input), err => err.constructor === Error && /too short/.test(err.message));
+      continue;
+    }
+    const result = decodeCurve(input);
+    assert.equal(result.complete, bytes[48] !== 0);
+    assert.equal(result.creator === null, bytes.length < 81);
+    if (bytes.length < 115) assert.equal(result.quoteMint, null);
+    for (const key of ["virtualTokens", "virtualSol", "realTokens", "realSol", "totalSupply"]) {
+      assert.ok(Number.isFinite(result[key]) && result[key] >= 0);
+    }
+    assert.ok(result.progressPct === null || (result.progressPct >= 0 && result.progressPct <= 100));
+    if (result.complete || result.quoteMint) assert.equal(result.priceSol, null);
+  }
+});
